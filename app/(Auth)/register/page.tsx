@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 export default function RegisterPage() {
     const [name, setName] = useState('');
@@ -9,15 +10,48 @@ export default function RegisterPage() {
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [agree, setAgree] = useState(false);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [success, setSuccess] = useState<string | null>(null);
+    const router = useRouter();
 
-    const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (password !== confirmPassword) {
             alert('Passwords do not match');
             return;
         }
+        if (!agree) {
+            setError('You must agree to terms');
+            return;
+        }
+        setError(null);
+        setLoading(true);
         console.log('Register attempt:', { name, email, password, agree });
-        // TODO: Replace with real registration logic
+        try {
+            const res = await fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, password }),
+            });
+
+            const data = await res.json();
+            if (res.status === 201) {
+                setSuccess('Registration successful. Redirecting to login...');
+                setTimeout(() => router.push('/login'), 1200);
+            } else if (res.status === 409) {
+                setError(data.error || 'User already exists');
+            } else if (res.status === 400) {
+                setError(data.error || 'Invalid data');
+            } else {
+                setError(data.error || 'An error occurred');
+            }
+        } catch (err) {
+            console.error('Registration failed', err);
+            setError('Failed to register. Please try again later.');
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -94,10 +128,12 @@ export default function RegisterPage() {
                             </label>
                         </div>
                         <div>
-                            <button type="submit" className="btn btn-primary w-full">
+                            <button type="submit" className="btn btn-primary w-full" disabled={loading}>
                                 Register
                             </button>
                         </div>
+                        {error && <div className="text-red-500 text-sm mt-2">{error}</div>}
+                        {success && <div className="text-green-500 text-sm mt-2">{success}</div>}
                     </form>
                     <div className="text-center mt-4">
                         <span>Already have an account? </span>
